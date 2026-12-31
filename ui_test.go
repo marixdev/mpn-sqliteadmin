@@ -41,7 +41,7 @@ func TestAssetsAreOnlyNativeFiles(t *testing.T){
 	if len(files)!=2{t.Fatalf("assets=%v",files)}
 	js,err:=fs.ReadFile(Assets(),"manager.js");if err!=nil{t.Fatal(err)}
 	css,err:=fs.ReadFile(Assets(),"manager.css");if err!=nil{t.Fatal(err)}
-	if len(js)+len(css)>32*1024{t.Fatal("static resources exceeded size budget")}
+	if len(js)+len(css)>40*1024{t.Fatal("static resources exceeded size budget")}
 	for _,bad:=range []string{"innerHTML","sqliteadmin.dev","plausible.joelseq.app","new Function"}{
 		if strings.Contains(string(js),bad){t.Errorf("unwanted browser behavior: %s",bad)}
 	}

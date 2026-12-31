@@ -18,6 +18,7 @@ func main() {
 	flag.Parse()
 	mux:=http.NewServeMux()
 	var mu sync.Mutex
+ var advanced advancedFixture
 	value, deleted := "before",false
 	writeJSON:=func(w http.ResponseWriter,v any){w.Header().Set("Content-Type","application/json");w.Header().Set("Cache-Control","no-store");_ = json.NewEncoder(w).Encode(v)}
 	mux.Handle("GET /static/sqliteadmin/",http.StripPrefix("/static/sqliteadmin/",http.FileServer(http.FS(ui.Assets()))))
@@ -34,13 +35,14 @@ func main() {
 	})
 	mux.HandleFunc("GET /databases/sqlite/session",func(w http.ResponseWriter,r *http.Request){
 		q:=r.URL.Query()
-		if q.Get("site")!="blog"||(q.Get("name")!="example"&&q.Get("name")!="readonly"){http.Error(w,"bad scope",403);return}
-		writeJSON(w,map[string]any{"site":"blog","name":q.Get("name"),"csrf":"fixture-csrf","canWrite":q.Get("name")=="example","language":"vi"})
+		if q.Get("site")!="blog"||(q.Get("name")!="example"&&q.Get("name")!="readonly"&&q.Get("name")!="advanced"){http.Error(w,"bad scope",403);return}
+		writeJSON(w,map[string]any{"site":"blog","name":q.Get("name"),"csrf":"fixture-csrf","canWrite":q.Get("name")!="readonly","language":"vi"})
 	})
 	handler:=func(w http.ResponseWriter,r *http.Request){
 		r.Body=http.MaxBytesReader(w,r.Body,65536)
 		if err:=r.ParseForm();err!=nil || r.PostForm.Get("csrf")!="fixture-csrf"||r.PostForm.Get("site")!="blog"{http.Error(w,"bad request",400);return}
 		name:=r.PostForm.Get("name")
+        if name=="advanced"{advanced.handle(w,r);return}
 		if name!="example"&&name!="readonly"{http.Error(w,"bad scope",403);return}
 		var params struct{TableName,Key string; Keys []string; Changes []struct{Column,Kind,Text string}; Limit,Offset int}
 		if err:=json.Unmarshal([]byte(r.PostForm.Get("params")),&params);err!=nil{http.Error(w,"bad params",400);return}
@@ -75,5 +77,8 @@ func main() {
  mux.HandleFunc("POST /databases/sqlite/api",handler)
  mux.HandleFunc("POST /databases/sqlite/update-row",handler)
  mux.HandleFunc("POST /databases/sqlite/delete-rows",handler)
+ mux.HandleFunc("POST /databases/sqlite/schema",handler)
+ mux.HandleFunc("POST /databases/sqlite/drop-schema",handler)
+ mux.HandleFunc("POST /databases/sqlite/insert-rows",handler)
 	log.Fatal(http.ListenAndServe(*addr,mux))
 }

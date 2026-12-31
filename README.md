@@ -52,7 +52,8 @@ Optional browser tests use Python Playwright on a local mocked Go fixture. They 
 - [x] Embed template and static assets in the Go package.
 - [x] Implement the Go API adapter in the Mini Panel RC2 candidate; validate real SQLite operations and access rules in CI.
 - [x] Complete all 14 locale catalogs through the parent Panel.
-- [ ] Add table creation/alteration, row insertion and typed import/export. Existing RC2 edit/delete forms use action 2FA and root-helper auditing.
+- [x] Create/rename/drop tables, add/rename/drop columns, insert rows and import/export typed JSON. Existing RC2 form routes use action 2FA and root-helper auditing.
+- [ ] Unrestricted schema rebuilds or in-place column-type conversion are intentionally excluded.
 - [ ] Benchmark Alpine, Debian and EL at 256/512 MiB on AMD64 and ARM64.
 
 ## License and attribution
