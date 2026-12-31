@@ -1,46 +1,60 @@
 # Mini Panel SQLite Manager
 
-An embedded, lightweight SQLite database management interface for [Mini Panel](https://github.com/marixdev/mini-panel). It is an independent MIT-licensed project derived from [SQLiteAdmin UI](https://github.com/joelseq/sqliteadmin-ui) by Joel Sequeira.
+Native Go HTML templates and lightweight, framework-free JavaScript for [Mini Panel](https://github.com/marixdev/mini-panel).
+
+This independent MIT-licensed project originated as an adaptation of [SQLiteAdmin UI](https://github.com/joelseq/sqliteadmin-ui) by Joel Sequeira. Its original Svelte/TypeScript toolchain has been replaced with the same native `html/template` architecture used by Mini Panel.
 
 ## Project status
 
-**Development preview.** This repository contains the browser UI and its Mini Panel API contract. It is not a standalone database server. Production use requires the corresponding Mini Panel backend adapter, authorization and security tests. The original SQLiteAdmin Go HTTP server is intentionally **not** included or used.
+**Development preview.** This repository contains native HTML, CSS, JavaScript and the Mini Panel API contract. The production Panel still needs the corresponding authenticated API adapter and security tests. The included Go HTTP fixture is exclusively for tests, not an installable database server.
 
 ## Architecture
 
-- A single static Svelte/Vite build served by Mini Panel; no Node.js, PHP, extra service, or database port on the VPS.
-- Uses the existing Mini Panel session cookie and CSRF protection; no separate login, externally supplied endpoint, username or password.
-- Database access is delegated to the existing per-website SQLite worker under the website's Linux account.
-- No analytics, CDN, external fonts or external API calls at runtime.
+- Compile the Go package into Mini Panel; templates and two static assets are embedded via `go:embed`.
+- No Svelte, TypeScript, npm, Node.js, PHP, additional HTTP server, database port or frontend build step.
+- Use the existing Panel shell, theme variables and authentication. No separate login, arbitrary endpoint or password.
+- Database access remains delegated to the existing per-website SQLite worker.
+- No external fonts, analytics, CDN or runtime third-party requests.
 - Database creation, removal, backups and restoration remain in the main Panel.
-- Browser controls are not a security boundary. The server must enforce authorization, validation and limits independently.
+- The browser is not a security boundary. The parent Go server must enforce authorization, validation and limits independently.
+
+## Integration
+
+Import `github.com/marixdev/mpn-sqliteadmin` in Mini Panel. Parse the exported `Fragment` into the existing template set, render `sqliteadmin-head` from the standard head and `sqliteadmin-content` with the view returned by `NewPage` after authorization. Mount the embedded `Assets()` on the same listener under `/static/sqliteadmin/`; the parent keeps its security headers and route permissions.
+
+```go
+import ui "github.com/marixdev/mpn-sqliteadmin"
+
+// After checking the Panel session, site role and database ownership:
+page, err := ui.NewPage(site, databaseID, language, panelLabels)
+// Use page as the view model for the shared template fragment.
+```
+
+The template includes English and Vietnamese defaults; the parent can provide other translations from its existing locale catalogs. See [API contract](docs/api.md).
 
 ## Development
 
-Requires Node.js 22+ and pnpm. Run:
+Requires Go 1.23 or newer. No Node.js or asset compilation.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm check
-pnpm test
-pnpm build
+go test ./...
+go vet ./...
+go build ./...
 ```
 
-Optional browser smoke tests use a local mocked Panel API: `pnpm exec playwright install chromium && pnpm test:browser` after building. CI exercises the editing/deletion UI at desktop and mobile widths.
-
-The static bundle is in `dist/`. Mini Panel will serve it at `/static/sqliteadmin/` and open the management route with the existing website and database ID. See [API contract](docs/api.md).
+Optional browser tests use Python Playwright on a local mocked Go fixture. They do not access a real database. CI exercises mobile and desktop widths, typed edits, confirmed deletions, read-only access and safe rendering.
 
 ## Roadmap
 
 - [x] Import upstream UI and preserve MIT license.
-- [x] Replace external authentication/API endpoint with a same-origin Mini Panel client.
-- [x] Build self-contained static assets and remove upstream analytics.
-- [x] Adapt the theme and responsive layout.
-- [ ] Implement and validate the corresponding Go API in Mini Panel.
-- [ ] Complete the 14-language Panel catalogs.
+- [x] Remove external authentication, analytics and endpoints.
+- [x] Replace Svelte/TypeScript with native HTML templates, CSS and plain JavaScript.
+- [x] Embed template and static assets in the Go package.
+- [ ] Implement and validate the Go API adapter in Mini Panel.
+- [ ] Complete all 14 locale catalogs through the parent Panel.
 - [ ] Add table creation/alteration, row insertion, typed import/export and audit/2FA integration.
 - [ ] Benchmark Alpine, Debian and EL at 256/512 MiB on AMD64 and ARM64.
 
 ## License and attribution
 
-MIT. See [LICENSE](LICENSE) for the original copyright notice and permission terms. Upstream frontend: [joelseq/sqliteadmin-ui](https://github.com/joelseq/sqliteadmin-ui), tree `ac9ed2aafc0740eba2198dadf673cf175ea12ef2`. The upstream [sqliteadmin-go](https://github.com/joelseq/sqliteadmin-go) informed the evaluation, but its database server is not imported.
+MIT. See [LICENSE](LICENSE) for original copyright and permission terms. Upstream frontend: [joelseq/sqliteadmin-ui](https://github.com/joelseq/sqliteadmin-ui), tree `ac9ed2aafc0740eba2198dadf673cf175ea12ef2`. The prior imported frontend is retained in Git history. The upstream [sqliteadmin-go](https://github.com/joelseq/sqliteadmin-go) HTTP server is intentionally not used.
