@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "lint": "prettier --check . && eslint .",
     "test:unit": "vitest",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:browser": "node scripts/browser-smoke.mjs"
   },
   "devDependencies": {
     "@eslint/compat": "^1.2.5",
@@ -29,6 +30,7 @@
     "globals": "^15.14.0",
     "lucide-svelte": "^0.474.0",
     "mode-watcher": "^0.5.1",
+    "playwright": "1.62.1",
     "prettier": "^3.4.2",
     "prettier-plugin-svelte": "^3.3.3",
     "prettier-plugin-tailwindcss": "^0.6.10",

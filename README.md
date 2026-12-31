@@ -26,6 +26,8 @@ pnpm test
 pnpm build
 ```
 
+Optional browser smoke tests use a local mocked Panel API: `pnpm exec playwright install chromium && pnpm test:browser` after building. CI exercises the editing/deletion UI at desktop and mobile widths.
+
 The static bundle is in `dist/`. Mini Panel will serve it at `/static/sqliteadmin/` and open the management route with the existing website and database ID. See [API contract](docs/api.md).
 
 ## Roadmap
