@@ -1,6 +1,6 @@
-# Mini Panel SQLite Manager API (proposed v1)
+# Mini Panel SQLite Manager API (RC2 candidate v1)
 
-This contract is for the new Mini Panel adapter, not the upstream SQLiteAdmin service. It is not yet implemented in the production Panel. All requests are same-origin, with the existing Panel session cookie. Do not expose these handlers on a new port.
+This contract is for the new Mini Panel adapter, not the upstream SQLiteAdmin service. It is implemented in the RC2 development candidate, not yet a stable release. All requests are same-origin, with the existing Panel session cookie. Do not expose these handlers on a new port.
 
 ## Bootstrap
 
@@ -11,11 +11,11 @@ Authenticated JSON response:
 {"site":"blog","name":"example","csrf":"SESSION_CSRF","canWrite":true,"language":"en"}
 ```
 
-Server must validate site and database IDs, installed SQLite service, resource profile, permissions and file identity. No path is supplied by the browser. Return 401/403/404 on failure. Use Cache-Control: no-store.
+Server must validate site and database IDs, installed SQLite service, resource profile, permissions and file identity. No path is supplied by the browser. The existing Panel session/login and authorization middleware rejects unauthorized requests. Use Cache-Control: no-store.
 
 ## Operations
 
-POST /databases/sqlite/api with application/x-www-form-urlencoded fields:
+POST /databases/sqlite/api is read-only (ListTables, GetTable). Mutations use standard HTML form POSTs to /databases/sqlite/update-row and /databases/sqlite/delete-rows, respectively, to support the existing action 2FA challenge. All three routes accept application/x-www-form-urlencoded fields:
 
 - site, name, csrf
 - command: ListTables, GetTable, UpdateRow, DeleteRows
@@ -29,12 +29,12 @@ GetTable params: {"tableName":"items","condition":{"cases":[],"logicalOperator":
 ```json
 {"rows":[{"key":"opaque-version-token","values":{"id":{"kind":"integer","text":"9007199254740993","editable":false},"value":{"kind":"text","text":"hello","editable":true}}}],"tableInfo":{"columns":[{"name":"id","dataType":"INTEGER","pk":1},{"name":"value","dataType":"TEXT","pk":0}],"count":1},"hasMore":false}
 ```
-Rows without a stable identity have key=null and are read-only. Opaque keys must be bound to the specific session, site, database/table, entry identity and current version. They are not SQL expressions, raw row IDs, or client-authorized writes. Keep SQLite integers and reals encoded as strings; BLOBs and clipped values are preview-only.
+Rows without a stable identity have key=null and are read-only. Opaque keys must be bound to the specific session, site, database/table, entry identity and current version. They are not SQL expressions, raw row IDs, or client-authorized writes. Keep SQLite integers and reals encoded as strings; BLOBs and clipped values are preview-only. Rows containing incomplete values or unsupported schemas have no writable key. The worker may return fewer rows than requested because of the serialized response limit; advance by the number actually returned.
 
-UpdateRow params: {"tableName":"items","key":"opaque-version-token","changes":[{"column":"value","kind":"text","text":"new value"}]}. Return {"status":"ok"}. Backend uses a transaction and checks affected-row count; reject stale versions with 409.
+UpdateRow params: {"tableName":"items","key":"opaque-version-token","changes":[{"column":"value","kind":"text","text":"new value"}]}. After successful validation and write, redirect back to the same table (HTTP 303); the site worker returns {"status":"ok"}. Backend uses a transaction and checks affected-row count; reject stale versions with a safe Panel notice.
 
-DeleteRows params: {"tableName":"items","keys":["opaque-version-token"]}. Return {"rowsAffected":1}. Backend must validate every key and perform all-or-nothing transaction; reject duplicates, stale or foreign keys. UI confirmation is not authorization.
+DeleteRows params: {"tableName":"items","keys":["opaque-version-token"]}. After successful validation and write, redirect back to the same table (HTTP 303); the site worker returns {"rowsAffected":1}. Backend must validate every key and perform all-or-nothing transaction; reject duplicates, stale or foreign keys. UI confirmation is not authorization.
 
-Server limits: 1–100 rows per page; bounded offset (max 1,000,000); at most 12 filters, supported operators eq/neq/like/lt/lte/gt/gte/null/notnull, logical and/or, bounded depth (3), validated real table and column identifiers, bound parameter values only. 50 row keys maximum per deletion; 4096 UTF-8 bytes per editable cell; bound schema, per-response bytes, query execution deadlines, request body (e.g. 64 KiB), concurrency, connections and resource use. Use read-only database opens for browsing. Do not allow arbitrary SQL, ATTACH, extensions, or arbitrary files.
+Server limits: 1–100 rows per page; bounded offset (max 1,000,000); at most 12 filters, supported operators eq/neq/like/lt/lte/gt/gte/null/notnull, logical and/or, flat conditions, validated real table and column identifiers, bound parameter values only. 50 row keys maximum per deletion; 4096 UTF-8 bytes per editable cell; bound schema, per-response bytes, query execution deadlines, request body (e.g. 64 KiB), concurrency, connections and resource use. Use read-only database opens for browsing. Do not allow arbitrary SQL, ATTACH, extensions, or arbitrary files.
 
-Error response: {"message":"localized safe message"} with the appropriate HTTP code. Frontend handles errors and expired session without redirecting to an untrusted origin.
+Read error response: {"message":"localized safe message"} with the appropriate HTTP code. Writes use the Panel result/2FA pages. Frontend handles errors and expired session without redirecting to an untrusted origin.

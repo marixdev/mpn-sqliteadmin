@@ -6,7 +6,7 @@ This independent MIT-licensed project originated as an adaptation of [SQLiteAdmi
 
 ## Project status
 
-**Development preview.** This repository contains native HTML, CSS, JavaScript and the Mini Panel API contract. The production Panel still needs the corresponding authenticated API adapter and security tests. The included Go HTTP fixture is exclusively for tests, not an installable database server.
+**Development preview.** This repository contains native HTML, CSS, JavaScript and the Mini Panel API contract. The authenticated site-worker adapter is implemented in the Mini Panel RC2 development branch (not a stable release). The included Go HTTP fixture is exclusively for tests, not an installable database server.
 
 ## Architecture
 
@@ -50,9 +50,9 @@ Optional browser tests use Python Playwright on a local mocked Go fixture. They 
 - [x] Remove external authentication, analytics and endpoints.
 - [x] Replace Svelte/TypeScript with native HTML templates, CSS and plain JavaScript.
 - [x] Embed template and static assets in the Go package.
-- [ ] Implement and validate the Go API adapter in Mini Panel.
-- [ ] Complete all 14 locale catalogs through the parent Panel.
-- [ ] Add table creation/alteration, row insertion, typed import/export and audit/2FA integration.
+- [x] Implement the Go API adapter in the Mini Panel RC2 candidate; validate real SQLite operations and access rules in CI.
+- [x] Complete all 14 locale catalogs through the parent Panel.
+- [ ] Add table creation/alteration, row insertion and typed import/export. Existing RC2 edit/delete forms use action 2FA and root-helper auditing.
 - [ ] Benchmark Alpine, Debian and EL at 256/512 MiB on AMD64 and ARM64.
 
 ## License and attribution

@@ -37,7 +37,7 @@ func main() {
 		if q.Get("site")!="blog"||(q.Get("name")!="example"&&q.Get("name")!="readonly"){http.Error(w,"bad scope",403);return}
 		writeJSON(w,map[string]any{"site":"blog","name":q.Get("name"),"csrf":"fixture-csrf","canWrite":q.Get("name")=="example","language":"vi"})
 	})
-	mux.HandleFunc("POST /databases/sqlite/api",func(w http.ResponseWriter,r *http.Request){
+	handler:=func(w http.ResponseWriter,r *http.Request){
 		r.Body=http.MaxBytesReader(w,r.Body,65536)
 		if err:=r.ParseForm();err!=nil || r.PostForm.Get("csrf")!="fixture-csrf"||r.PostForm.Get("site")!="blog"{http.Error(w,"bad request",400);return}
 		name:=r.PostForm.Get("name")
@@ -62,13 +62,18 @@ func main() {
 				map[string]any{"name":"<unsafe>","dataType":"TEXT","pk":0},
 			},"count":len(rows)},"hasMore":false})
 		case "UpdateRow":
+            if r.URL.Path!="/databases/sqlite/update-row"{http.Error(w,"bad operation",400);return}
 			if name!="example"||params.Key!="row-token"||len(params.Changes)!=1||params.Changes[0].Column!="value"{http.Error(w,"bad update",403);return}
-			value=params.Changes[0].Text;writeJSON(w,map[string]any{"status":"ok"})
+			value=params.Changes[0].Text;http.Redirect(w,r,"/databases/sqlite/manage?site=blog&name=example&table=items",303)
 		case "DeleteRows":
+            if r.URL.Path!="/databases/sqlite/delete-rows"{http.Error(w,"bad operation",400);return}
 			if name!="example"||len(params.Keys)!=1||params.Keys[0]!="row-token"{http.Error(w,"bad delete",403);return}
-			deleted=true;writeJSON(w,map[string]any{"rowsAffected":1})
+			deleted=true;http.Redirect(w,r,"/databases/sqlite/manage?site=blog&name=example&table=items",303)
 		default:http.Error(w,"bad command",400)
 		}
-	})
+	}
+ mux.HandleFunc("POST /databases/sqlite/api",handler)
+ mux.HandleFunc("POST /databases/sqlite/update-row",handler)
+ mux.HandleFunc("POST /databases/sqlite/delete-rows",handler)
 	log.Fatal(http.ListenAndServe(*addr,mux))
 }

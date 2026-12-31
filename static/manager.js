@@ -11,7 +11,7 @@
   const operators = ["eq","neq","like","lt","lte","gt","gte","null","notnull"];
   const kinds = ["text","integer","real","null","blob"];
   const state = {session:null, tables:[], table:null, data:null, selected:new Set(), filters:[], applied:[], limit:50, offset:0,
-    busy:false, working:false, structure:false, editing:null, confirming:false, sequence:0, retry:null};
+    history:[], busy:false, working:false, structure:false, editing:null, confirming:false, sequence:0, retry:null};
   const bytes = value => new TextEncoder().encode(value).length;
   function element(tag, text, cls) {
     const e = document.createElement(tag);
@@ -75,7 +75,7 @@
     id("add-filter").disabled = busy || state.filters.length >= MAX_FILTERS || !state.data?.tableInfo.columns.length;
     id("limit").disabled = busy;
     id("prev").disabled = busy || state.offset === 0;
-    id("next").disabled = busy || !state.data?.hasMore || state.offset + state.limit > MAX_OFFSET;
+    id("next").disabled = busy || !state.data?.hasMore || state.offset + (state.data?.rows.length || 0) > MAX_OFFSET;
     id("delete").hidden = !state.session?.canWrite || !state.selected.size;
     id("delete").disabled = !writable;
     id("delete").textContent = t("delete") + " (" + state.selected.size + ")";
@@ -209,7 +209,7 @@
   }
   function selectTable(name) {
     if(state.working||!state.tables.includes(name))return;
-    state.table=name;state.structure=false;state.filters=[];state.applied=[];state.limit=50;id("limit").value="50";
+    state.table=name;state.history=[];state.structure=false;state.filters=[];state.applied=[];state.limit=50;id("limit").value="50";
     id("filters").hidden=true;id("filter-btn").setAttribute("aria-expanded","false");
     renderTables();fetchPage(0);
   }
@@ -223,21 +223,22 @@
     id("edit").scrollIntoView({block:"nearest"});
     if(cell.kind!=="null")id("edit-value").focus();else id("edit-kind").focus();
   }
-  async function save(event) {
+  function submitWrite(command, params, route) {
+    const form=element("form");form.method="post";form.action=route;form.hidden=true;
+    const values={site:scope.site,name:scope.name,csrf:state.session.csrf,command,params:JSON.stringify(params)};
+    if(bytes(new URLSearchParams(values).toString())>65536){setError(t("oversize"));return;}
+    for(const [name,value] of Object.entries(values)){const input=element("input");input.type="hidden";input.name=name;input.value=value;form.append(input);}
+    document.body.append(form);state.working=true;updateControls();form.submit();
+  }
+  function save(event) {
     event.preventDefault();if(!state.editing||!canWrite())return;
     const kind=id("edit-kind").value,text=kind==="null"?"":id("edit-value").value;
     if(!kinds.includes(kind)||kind==="blob"||bytes(text)>4096){setError(t("invalidChange"));return;}
-    state.working=true;setError("");updateControls();
-    try{await command("UpdateRow",{tableName:state.table,key:state.editing.key,changes:[{column:state.editing.column,kind,text}]});
-      state.working=false;fetchPage(state.offset);
-    }catch(e){state.working=false;setError(message(e));updateControls();}
+    submitWrite("UpdateRow",{tableName:state.table,key:state.editing.key,changes:[{column:state.editing.column,kind,text}]},"/databases/sqlite/update-row");
   }
-  async function remove() {
+  function remove() {
     if(!canWrite()||!state.confirming||!state.selected.size||state.selected.size>MAX_DELETE)return;
-    const keys=[...state.selected], previous=state.data.rows.length===keys.length?state.offset-state.limit:state.offset;
-    state.working=true;setError("");updateControls();
-    try{await command("DeleteRows",{tableName:state.table,keys});state.working=false;fetchPage(previous);}
-    catch(e){state.working=false;setError(message(e));updateControls();}
+    submitWrite("DeleteRows",{tableName:state.table,keys:[...state.selected]},"/databases/sqlite/delete-rows");
   }
   async function boot() {
     setError("");status(t("loading"));id("workspace").hidden=true;
@@ -252,7 +253,8 @@
       if(!Array.isArray(result.tables)||!result.tables.every(n=>typeof n==="string"))throw Error(t("requestFailed"));
       state.tables=result.tables;
       status("");id("workspace").hidden=false;
-      if(state.tables.length)selectTable(state.tables[0]);else status(t("empty"));
+      const requested=new URLSearchParams(location.search).get("table");
+      if(state.tables.length)selectTable(state.tables.includes(requested)?requested:state.tables[0]);else status(t("empty"));
     }catch(e){status("");setError(message(e),boot);}
   }
   id("retry").addEventListener("click",()=>state.retry?.());
@@ -261,11 +263,11 @@
   id("structure").addEventListener("click",()=>{state.structure=!state.structure;renderData();});
   id("filter-btn").addEventListener("click",()=>{id("filters").hidden=!id("filters").hidden;id("filter-btn").setAttribute("aria-expanded",String(!id("filters").hidden));});
   id("add-filter").addEventListener("click",()=>{if(state.filters.length<MAX_FILTERS&&state.data?.tableInfo.columns.length){state.filters.push({column:state.data.tableInfo.columns[0].name,operator:"eq",value:""});renderFilters();updateControls();}});
-  id("apply-filter").addEventListener("click",()=>{state.applied=state.filters.map(f=>({...f}));fetchPage(0);});
-  id("clear-filter").addEventListener("click",()=>{state.filters=[];state.applied=[];fetchPage(0);});
-  id("limit").addEventListener("change",()=>{state.limit=Number(id("limit").value);if(!Number.isInteger(state.limit)||state.limit<1||state.limit>MAX_LIMIT)state.limit=50;fetchPage(0);});
-  id("prev").addEventListener("click",()=>fetchPage(state.offset-state.limit));
-  id("next").addEventListener("click",()=>{if(state.data?.hasMore)fetchPage(state.offset+state.limit);});
+  id("apply-filter").addEventListener("click",()=>{state.applied=state.filters.map(f=>({...f}));state.history=[];fetchPage(0);});
+  id("clear-filter").addEventListener("click",()=>{state.filters=[];state.applied=[];state.history=[];fetchPage(0);});
+  id("limit").addEventListener("change",()=>{state.limit=Number(id("limit").value);if(!Number.isInteger(state.limit)||state.limit<1||state.limit>MAX_LIMIT)state.limit=50;state.history=[];fetchPage(0);});
+  id("prev").addEventListener("click",()=>fetchPage(state.history.pop() ?? 0));
+  id("next").addEventListener("click",()=>{if(state.data?.hasMore && state.data.rows.length){state.history.push(state.offset);fetchPage(state.offset+state.data.rows.length);}});
   id("edit-kind").addEventListener("change",()=>{id("edit-value-group").hidden=id("edit-kind").value==="null";});
   id("edit").addEventListener("submit",save);
   id("cancel-edit").addEventListener("click",closeActions);
