@@ -58,18 +58,42 @@ with sync_playwright() as p:
     advanced.get_by_label("Tên mới", exact=True).fill("renamed")
     advanced.get_by_role("button", name="Lưu", exact=True).click()
     expect(page.locator("#sq-head").get_by_text("renamed", exact=False)).to_be_visible()
-    page.get_by_role("button", name="Xuất JSON", exact=True).click()
+    page.get_by_role("button", name="Xuất dữ liệu", exact=True).click()
     with page.expect_download() as download_info:
-        advanced.get_by_role("button", name="Xuất JSON", exact=True).click()
+        advanced.get_by_role("button", name="Xuất dữ liệu JSON", exact=True).click()
     download = download_info.value
     exported = out / "advanced-export.json"
     download.save_as(exported)
     advanced.get_by_role("button", name="Hủy", exact=True).click()
-    page.get_by_role("button", name="Nhập JSON", exact=True).click()
-    advanced.get_by_label("Chọn tệp JSON", exact=True).set_input_files(str(exported))
+    page.get_by_role("button", name="Nhập dữ liệu", exact=True).click()
+    advanced.get_by_label("Chọn tệp", exact=True).set_input_files(str(exported))
     expect(page.locator("#sq-advanced-note")).to_have_text("Bản ghi: 1")
-    advanced.get_by_role("button", name="Nhập JSON", exact=True).click()
+    advanced.get_by_role("button", name="Nhập dữ liệu JSON", exact=True).click()
     expect(page.locator("#sq-body").get_by_text("hello", exact=True)).to_have_count(2)
+    expected_rows = 2
+    for fmt in ("csv", "sql"):
+        page.get_by_role("button", name="Xuất dữ liệu", exact=True).click()
+        advanced.get_by_label("Định dạng", exact=True).select_option(fmt)
+        with page.expect_download() as download_info:
+            advanced.get_by_role("button", name="Xuất dữ liệu " + fmt.upper(), exact=True).click()
+        path = out / ("advanced-export." + fmt)
+        download_info.value.save_as(path)
+        assert path.stat().st_size > 0
+        advanced.get_by_role("button", name="Hủy", exact=True).click()
+        page.get_by_role("button", name="Nhập dữ liệu", exact=True).click()
+        advanced.get_by_label("Định dạng", exact=True).select_option(fmt)
+        advanced.get_by_label("Chọn tệp", exact=True).set_input_files(str(path))
+        expect(page.locator("#sq-advanced-note")).to_have_text("Bản ghi: " + str(expected_rows))
+        advanced.get_by_role("button", name="Nhập dữ liệu " + fmt.upper(), exact=True).click()
+        expected_rows *= 2
+        expect(page.locator("#sq-body").get_by_text("hello", exact=True)).to_have_count(expected_rows)
+    page.get_by_role("button", name="Nhập dữ liệu", exact=True).click()
+    advanced.get_by_label("Định dạng", exact=True).select_option("sql")
+    advanced.get_by_label("Chọn tệp", exact=True).set_input_files({"name":"bad.sql","mimeType":"application/sql","buffer":b"INSERT INTO items(renamed) VALUES('bad'); DROP TABLE items;"})
+    expect(page.locator("#sq-error")).to_be_visible()
+    advanced.get_by_role("button", name="Nhập dữ liệu SQL", exact=True).click()
+    expect(page.locator("#sq-body").get_by_text("hello", exact=True)).to_have_count(expected_rows)
+    advanced.get_by_role("button", name="Hủy", exact=True).click()
     page.get_by_role("button", name="Sửa cấu trúc", exact=True).click()
     advanced.get_by_label("Sửa cấu trúc", exact=True).select_option("DropTable")
     advanced.get_by_label("Nhập tên để xác nhận", exact=True).fill("items")

@@ -36,7 +36,7 @@ func (a *advancedFixture) handle(w http.ResponseWriter,r *http.Request){
   a.rows=append(a.rows,q.Records...);redirect()
  case "ExportRows":
   if r.URL.Path!="/databases/sqlite/api"||q.TableName!=a.table{bad();return}
-  reply(map[string]any{"format":"mpn-sqlite-v1","table":a.table,"rows":a.rows,"offset":q.Offset,"nextOffset":q.Offset+len(a.rows),"hasMore":false})
+  reply(map[string]any{"format":"mpn-sqlite-v1","table":a.table,"columns":[]any{map[string]any{"name":a.column,"dataType":"TEXT","pk":0}},"rows":a.rows,"offset":q.Offset,"nextOffset":q.Offset+len(a.rows),"hasMore":false})
  case "DropTable":
   if r.URL.Path!="/databases/sqlite/drop-schema"||q.SchemaKey!="table-schema"||q.TableName!=a.table||q.Confirm!=a.table{bad();return}
   a.table="";a.column="";a.rows=nil;redirect()

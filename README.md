@@ -32,9 +32,17 @@ page, err := ui.NewPage(site, databaseID, language, panelLabels)
 
 The template includes English and Vietnamese defaults; the parent can provide other translations from its existing locale catalogs. See [API contract](docs/api.md).
 
+## Import and export
+
+Choose JSON, CSV or SQL in the selected table. Imports are atomic and use the existing typed InsertRows endpoint (and Panel action 2FA), not arbitrary SQL execution. Up to 100 rows and a 64 KiB encoded request per import; exports are bounded pages and include the chosen filter. Use the next offset to continue. Create the target table first.
+
+- JSON preserves SQLite storage classes and large integers as strings.
+- CSV uses UTF-8, comma separation and a header of column names. Quoted fields support escaped quotes and line breaks; unquoted empty fields denote NULL, quoted empty fields denote empty TEXT, unquoted numeric literals denote numbers, and unquoted `X'hex'` denotes BLOB. Quote text (including numeric-looking identifiers). The file contains raw data, not spreadsheet-sanitized data: open as text, or choose JSON/SQL to avoid spreadsheet formula interpretation.
+- SQL exports quoted `INSERT INTO ... VALUES ...;` statements. Imports accept literal INSERTs into the selected table, with optional column lists, multiple value tuples and comments. No DDL, PRAGMA, ATTACH, expressions, SELECT, conflict clauses, transaction commands or arbitrary dump execution. It is not a whole-database restore; use the Panel backup feature for that.
+
 ## Development
 
-Requires Go 1.23 or newer. No Node.js or asset compilation.
+Requires Go 1.23 or newer. No Node.js or asset compilation for building or running the manager. The optional parser unit tests use Node.js only in development/CI.
 
 ```sh
 go test ./...
@@ -52,7 +60,7 @@ Optional browser tests use Python Playwright on a local mocked Go fixture. They 
 - [x] Embed template and static assets in the Go package.
 - [x] Implement the Go API adapter in the Mini Panel RC2 candidate; validate real SQLite operations and access rules in CI.
 - [x] Complete all 14 locale catalogs through the parent Panel.
-- [x] Create/rename/drop tables, add/rename/drop columns, insert rows and import/export typed JSON. Existing RC2 form routes use action 2FA and root-helper auditing.
+- [x] Create/rename/drop tables, add/rename/drop columns, insert rows and import/export JSON, CSV and data-only SQL. Existing RC2 form routes use action 2FA and root-helper auditing.
 - [ ] Unrestricted schema rebuilds or in-place column-type conversion are intentionally excluded.
 - [ ] Benchmark Alpine, Debian and EL at 256/512 MiB on AMD64 and ARM64.
 
